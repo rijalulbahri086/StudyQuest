@@ -45,6 +45,31 @@ object GeminiAiService {
         response.trim().ifBlank { "Terhubung ke $cleanModel!" }
     }
 
+    fun listAvailableModels(apiKey: String): Result<List<String>> = runCatching {
+        require(apiKey.isNotBlank()) { "Masukkan Gemini API Key terlebih dahulu." }
+        val endpoint = "https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey.trim()}"
+        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 15000
+            readTimeout = 20000
+        }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val body = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+        if (code !in 200..299) {
+            error("Gagal memuat daftar model (HTTP $code).")
+        }
+        val root = JsonParser.parseString(body).asJsonObject
+        val models = root.getAsJsonArray("models")?.mapNotNull { elem ->
+            val obj = elem.asJsonObject
+            val methods = obj.getAsJsonArray("supportedGenerationMethods")?.map { it.asString }.orEmpty()
+            val name = obj.get("name")?.asString?.removePrefix("models/").orEmpty()
+            if ("generateContent" in methods && name.contains("gemini", ignoreCase = true)) name else null
+        }.orEmpty()
+        require(models.isNotEmpty()) { "Tidak ada model Gemini aktif yang ditemukan." }
+        models.sortedDescending()
+    }
+
     fun askMentor(
         settings: AiSettings,
         moduleTitle: String,

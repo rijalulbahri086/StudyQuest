@@ -597,10 +597,12 @@ fun DungeonDetailScreen(
 @Composable
 fun HeroProfileScreen(
     state: StudyQuestState,
+    availableModels: List<String>,
     updateInfo: AppUpdateInfo?,
     onUpdateProfile: (String, String) -> Unit,
     onBuyHintPotion: () -> Unit,
     onSaveAiSettings: (String, String, TutorStyle, Boolean, Float, String) -> Unit,
+    onFetchModels: (String) -> Unit,
     onTestAi: (String, String) -> Unit,
     onCheckUpdate: (String) -> Unit
 ) {
@@ -659,9 +661,19 @@ fun HeroProfileScreen(
                         singleLine = true
                     )
 
-                    Text("Pilih Preset atau Ketik Custom Model ID:", style = MaterialTheme.typography.labelMedium, color = RpgTextSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Model Tersedia:", style = MaterialTheme.typography.labelMedium, color = RpgTextSecondary)
+                        TextButton(onClick = { onFetchModels(apiKey) }) {
+                            Text("🔄 Muat Model Aktif", fontSize = 12.sp, color = RpgCyan, fontWeight = FontWeight.Bold)
+                        }
+                    }
+
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(listOf("gemini-2.5-flash", "gemini-2.5-pro", "gemini-2.0-flash")) { preset ->
+                        items(availableModels) { preset ->
                             FilterChip(
                                 selected = modelId == preset,
                                 onClick = { modelId = preset },

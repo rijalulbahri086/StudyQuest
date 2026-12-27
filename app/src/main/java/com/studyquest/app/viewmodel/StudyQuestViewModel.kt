@@ -57,6 +57,11 @@ class StudyQuestViewModel(application: Application) : AndroidViewModel(applicati
     private val _updateInfo = MutableStateFlow<AppUpdateInfo?>(null)
     val updateInfo: StateFlow<AppUpdateInfo?> = _updateInfo.asStateFlow()
 
+    private val _availableModels = MutableStateFlow(
+        listOf("gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash")
+    )
+    val availableModels: StateFlow<List<String>> = _availableModels.asStateFlow()
+
     init {
         val ai = _state.value.aiSettings
         narrator.enabled = ai.narratorEnabled
@@ -401,6 +406,23 @@ class StudyQuestViewModel(application: Application) : AndroidViewModel(applicati
                 _rewardBanner.value = RewardBanner("AI Terhubung!", msg.take(90))
             }.onFailure { err ->
                 _statusMessage.value = "Koneksi gagal: ${err.message}"
+            }
+        }
+    }
+
+    fun fetchAvailableModels(apiKey: String) {
+        viewModelScope.launch {
+            _busyLabel.value = "Mengambil daftar model aktif dari Gemini API..."
+            _isBusy.value = true
+            val res = withContext(Dispatchers.IO) {
+                GeminiAiService.listAvailableModels(apiKey)
+            }
+            _isBusy.value = false
+            res.onSuccess { models ->
+                _availableModels.value = models
+                _statusMessage.value = "Ditemukan ${models.size} model Gemini aktif! Silakan pilih dari daftar chip."
+            }.onFailure { err ->
+                _statusMessage.value = err.message ?: "Gagal memuat daftar model."
             }
         }
     }

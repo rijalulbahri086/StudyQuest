@@ -99,6 +99,7 @@ fun StudyQuestApp(viewModel: StudyQuestViewModel = viewModel()) {
     val statusMessage by viewModel.statusMessage.collectAsState()
     val rewardBanner by viewModel.rewardBanner.collectAsState()
     val updateInfo by viewModel.updateInfo.collectAsState()
+    val availableModels by viewModel.availableModels.collectAsState()
 
     var selectedTab by remember { mutableIntStateOf(0) }
     var activeOverlay by remember { mutableStateOf<ActiveOverlay?>(null) }
@@ -305,12 +306,14 @@ fun StudyQuestApp(viewModel: StudyQuestViewModel = viewModel()) {
                             )
                             2 -> HeroProfileScreen(
                                 state = state,
+                                availableModels = availableModels,
                                 updateInfo = updateInfo,
                                 onUpdateProfile = { n, m -> viewModel.updateHeroProfile(n, m) },
                                 onBuyHintPotion = { viewModel.buyHintPotion() },
                                 onSaveAiSettings = { key, model, style, nar, rate, repo ->
                                     viewModel.saveAiSettings(key, model, style, nar, rate, repo)
                                 },
+                                onFetchModels = { key -> viewModel.fetchAvailableModels(key) },
                                 onTestAi = { key, model -> viewModel.testAiConnection(key, model) },
                                 onCheckUpdate = { repo -> viewModel.checkAppUpdates(repo) }
                             )

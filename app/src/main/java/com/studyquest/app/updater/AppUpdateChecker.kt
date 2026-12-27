@@ -18,7 +18,7 @@ data class AppUpdateInfo(
  */
 object AppUpdateChecker {
 
-    const val CURRENT_APP_VERSION = "2.0.0"
+    const val CURRENT_APP_VERSION = "2.0.1"
 
     fun checkLatestRelease(githubRepo: String): Result<AppUpdateInfo> = runCatching {
         val cleanRepo = githubRepo.trim()
