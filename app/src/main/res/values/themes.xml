@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.StudyQuest" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#FF0D0B1A</item>
+        <item name="android:navigationBarColor">#FF151226</item>
+    </style>
+</resources>
