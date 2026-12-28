@@ -519,7 +519,8 @@ fun DungeonDetailScreen(
                                             Text(module.title, fontWeight = FontWeight.Bold, fontSize = 13.sp, color = RpgTextPrimary)
                                             Text(
                                                 text = buildString {
-                                                    append("Visual + Narator")
+                                                    append("Penjelasan")
+                                                    if (module.visualAnimation != null) append(" + Animasi 2D")
                                                     if (module.codeWalkthrough != null) append(" + Bedah Kode Live")
                                                     append(" + ${module.miniGame.type.displayName}")
                                                 },

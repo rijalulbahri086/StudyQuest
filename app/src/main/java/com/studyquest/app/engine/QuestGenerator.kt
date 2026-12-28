@@ -59,8 +59,8 @@ object QuestGenerator {
             val groupSentences = splitIntoSentences(groupText)
             val groupConcepts = extractConcepts(groupSentences)
             val takeaways = extractTakeaways(group)
-            val visual = buildOfflineVisual(group.first().title, groupText, takeaways)
-            val codeWalkthrough = detectCodeWalkthrough(group.first().title, groupText, visual)
+            val visual = buildOfflineVisual(group.first().title, groupText)
+            val (codeWalkthrough, shortSnippet) = detectCodeWalkthrough(group.first().title, groupText, visual)
             val miniGame = buildOfflineMiniGame(idx, groupConcepts.ifEmpty { concepts }, takeaways)
 
             val explanation = takeaways.take(3).joinToString(" ").ifBlank { groupText.take(280) }
@@ -72,6 +72,7 @@ object QuestGenerator {
                 explanation = explanation,
                 analogy = analogy,
                 keyTakeaways = takeaways,
+                codeSnippet = shortSnippet,
                 visualAnimation = visual,
                 codeWalkthrough = codeWalkthrough,
                 miniGame = miniGame,
@@ -99,11 +100,14 @@ object QuestGenerator {
         )
     }
 
+    /**
+     * Returns a real 2D animation ONLY when the topic genuinely matches a visualizable structure/process.
+     * Returns null for plain theory/definitions so we NEVER show chopped sentence fragments in boxes!
+     */
     private fun buildOfflineVisual(
         title: String,
-        text: String,
-        takeaways: List<String>
-    ): VisualAnimationData {
+        text: String
+    ): VisualAnimationData? {
         val lower = "$title $text".lowercase()
         return when {
             lower.contains("tree") || lower.contains("pohon") || lower.contains("bst") -> {
@@ -115,79 +119,114 @@ object QuestGenerator {
                     VisualNode("n15", "15", "Leaf", parentId = "n10", side = "R")
                 )
                 val steps = listOf(
-                    VisualStep("Mulai di Root (20)", "Pencarian atau traversal dimulai dari simpul akar 20.", "n20", emptyList(), "root"),
+                    VisualStep("Mulai di Root (20)", "Traversal dimulai dari simpul akar 20.", "n20", emptyList(), "root"),
                     VisualStep("Turun ke Cabang Kiri (10)", "Nilai lebih kecil diarahkan ke anak kiri yaitu 10.", "n10", listOf("n20"), "left"),
                     VisualStep("Capai Daun Paling Kiri (5)", "Simpul 5 dikunjungi pertama pada Inorder Traversal.", "n5", listOf("n20", "n10", "n5"), "visit", listOf("5")),
                     VisualStep("Cabang Kanan dari 10 (15)", "Setelah 10 dicetak, kunjungan berlanjut ke anak kanan 15.", "n15", listOf("n20", "n10", "n5", "n15"), "right", listOf("5", "10", "15")),
-                    VisualStep("Cabang Kanan Root (30)", "Terakhir, seluruh sub-pohon kanan di simpul 30 diproses.", "n30", listOf("n20", "n10", "n5", "n15", "n30"), "done", listOf("5", "10", "15", "20", "30"))
+                    VisualStep("Cabang Kanan Root (30)", "Terakhir, sub-pohon kanan di simpul 30 diproses.", "n30", listOf("n20", "n10", "n5", "n15", "n30"), "done", listOf("5", "10", "15", "20", "30"))
                 )
-                VisualAnimationData(VisualType.TREE, "Visualisasi Struktur Tree: $title", nodes, steps)
+                VisualAnimationData(VisualType.TREE, "Visualisasi Struktur Tree: $title", nodes = nodes, steps = steps)
             }
-            lower.contains("array") || lower.contains("stack") || lower.contains("queue") || lower.contains("sort") -> {
-                val nodes = listOf(
-                    VisualNode("a0", "12", "idx 0"),
-                    VisualNode("a1", "24", "idx 1"),
-                    VisualNode("a2", "36", "idx 2"),
-                    VisualNode("a3", "48", "idx 3")
-                )
-                val steps = listOf(
-                    VisualStep("Inisialisasi Memori", "Elemen data tersusun rapi dalam blok indeks berurutan.", "a0", emptyList(), "start"),
-                    VisualStep("Akses Elemen Tengah", "Pointer berpindah memeriksa elemen pada indeks 1.", "a1", listOf("a0"), "curr"),
-                    VisualStep("Proses Elemen Berikutnya", "Operasi berlanjut ke indeks 2 sesuai aturan struktur data.", "a2", listOf("a0", "a1"), "curr"),
-                    VisualStep("Elemen Akhir Tercapai", "Seluruh elemen berhasil diproses secara terstruktur.", "a3", listOf("a0", "a1", "a2", "a3"), "top")
-                )
-                VisualAnimationData(VisualType.ARRAY_STACK, "Visualisasi Memori: $title", nodes, steps)
-            }
-            else -> {
-                val labels = takeaways.take(4).mapIndexed { i, t ->
-                    VisualNode("f$i", "Tahap ${i + 1}", t.take(26))
-                }.ifEmpty {
-                    listOf(
-                        VisualNode("f0", "Input", "Konsep Awal"),
-                        VisualNode("f1", "Proses", "Mekanisme Inti"),
-                        VisualNode("f2", "Output", "Hasil Akhir")
+            lower.contains("http") || lower.contains("api") || lower.contains("server") || lower.contains("jaringan") || lower.contains("client") -> {
+                VisualAnimationData(
+                    type = VisualType.SCENE_2D,
+                    title = "Animasi 2D: Alur Client - Server - Database",
+                    sceneKind = "CLIENT_SERVER",
+                    steps = listOf(
+                        VisualStep("1. Client Mengirim Request", "Perangkat Client mengirim paket permintaan data ke Server.", "0"),
+                        VisualStep("2. Server Memproses & Query", "API Server memvalidasi permintaan lalu mengambil data ke Database.", "1"),
+                        VisualStep("3. Database Mengirim Hasil", "Database menemukan record yang cocok dan mengembalikannya ke Server.", "2"),
+                        VisualStep("4. Response Tampil di Client", "Server mengirim JSON 200 OK kembali ke layar Client!", "3")
                     )
-                }
-                val steps = labels.mapIndexed { i, node ->
-                    VisualStep(
-                        title = "Tahap ${i + 1}: ${node.label}",
-                        caption = takeaways.getOrElse(i) { "Memahami alur ${node.label} pada materi $title." },
-                        activeNodeId = node.id,
-                        visitedNodeIds = labels.take(i).map { it.id },
-                        pointerLabel = "aktif"
-                    )
-                }
-                VisualAnimationData(VisualType.FLOW_PIPELINE, "Alur Konsep: $title", labels, steps)
+                )
             }
+            lower.contains("sort") || lower.contains("urut") || lower.contains("bubble") || lower.contains("merge") || lower.contains("quick") -> {
+                VisualAnimationData(
+                    type = VisualType.SCENE_2D,
+                    title = "Animasi 2D: Perbandingan & Pertukaran Sorting",
+                    sceneKind = "SORTING_BARS",
+                    steps = listOf(
+                        VisualStep("1. Data Awal Acak", "Elemen masih acak: [42, 18, 35, 12, 28].", "0"),
+                        VisualStep("2. Bandingkan & Tukar", "Bandingkan elemen bersebelahan dan tukar yang lebih kecil ke kiri.", "1"),
+                        VisualStep("3. Posisi Menengah", "Elemen terkecil mulai bergeser rapi ke sisi kiri.", "2"),
+                        VisualStep("4. Terurut Sempurna!", "Seluruh elemen berhasil diurutkan menaik: [12, 18, 28, 35, 42]!", "3")
+                    )
+                )
+            }
+            lower.contains("cpu") || lower.contains("prosesor") || lower.contains("fetch") || lower.contains("compiler") || lower.contains("sistem operasi") -> {
+                VisualAnimationData(
+                    type = VisualType.SCENE_2D,
+                    title = "Animasi 2D: Siklus Eksekusi CPU",
+                    sceneKind = "CPU_CYCLE",
+                    steps = listOf(
+                        VisualStep("1. Fetch (Ambil Instruksi)", "CPU mengambil instruksi berikutnya dari RAM.", "0"),
+                        VisualStep("2. Decode (Terjemahkan)", "Control Unit menerjemahkan kode biner instruksi.", "1"),
+                        VisualStep("3. Execute (Jalankan di ALU)", "ALU mengeksekusi perhitungan atau operasi logika.", "2"),
+                        VisualStep("4. Store (Simpan Hasil)", "Hasil eksekusi ditulis kembali ke Register/RAM.", "3")
+                    )
+                )
+            }
+            lower.contains("stack") || lower.contains("queue") || lower.contains("lifo") || lower.contains("fifo") -> {
+                VisualAnimationData(
+                    type = VisualType.SCENE_2D,
+                    title = "Animasi 2D: Operasi Stack (LIFO)",
+                    sceneKind = "STACK_QUEUE",
+                    steps = listOf(
+                        VisualStep("1. Push Data A", "Blok A masuk ke dasar tumpukan Stack.", "0"),
+                        VisualStep("2. Push Data B", "Blok B ditumpuk di atas A.", "1"),
+                        VisualStep("3. Push Data C (TOP)", "Blok C berada paling atas (TOP).", "2"),
+                        VisualStep("4. Pop Data C!", "Elemen paling atas (C) keluar duluan sesuai prinsip LIFO!", "3")
+                    )
+                )
+            }
+            else -> null // Plain theory/explanation: DO NOT force chopped text boxes!
         }
     }
 
+    /**
+     * Only activates Bedah Kode Live for meaningful multi-step logic (>= 4 lines with control flow/logic).
+     * Short 1-3 line snippets (e.g. Hello World) are returned as a simple inline codeSnippet instead.
+     */
     private fun detectCodeWalkthrough(
         title: String,
         text: String,
-        visual: VisualAnimationData
-    ): CodeWalkthroughData? {
+        visual: VisualAnimationData?
+    ): Pair<CodeWalkthroughData?, String> {
         val codeLikeLines = text.lines()
             .map { it.trimEnd() }
             .filter { line ->
                 val t = line.trim()
                 t.contains("fun ") || t.contains("def ") || t.contains("void ") ||
-                    t.contains("int ") || t.contains("SELECT ") || t.contains("return ") ||
+                    t.contains("int ") || t.contains("for ") || t.contains("while ") ||
+                    t.contains("if ") || t.contains("SELECT ") || t.contains("return ") ||
+                    t.contains("println(") || t.contains("print(") ||
                     (t.contains("(") && t.contains(")") && (t.contains("{") || t.endsWith(";")))
             }
-            .take(8)
+            .take(10)
 
-        if (codeLikeLines.size < 2) return null
+        if (codeLikeLines.isEmpty()) return null to ""
+
+        val hasRealLogic = codeLikeLines.any { line ->
+            val t = line.trim()
+            t.contains("if ") || t.contains("if(") || t.contains("for ") || t.contains("for(") ||
+                t.contains("while ") || t.contains("while(") || t.contains("return ") ||
+                t.contains("SELECT ") || t.contains("when ")
+        }
+
+        // Short snippet (1-3 lines) or no real logic (like Hello World) -> inline snippet only!
+        if (codeLikeLines.size < 4 || !hasRealLogic) {
+            return null to codeLikeLines.joinToString("\n")
+        }
 
         val steps = codeLikeLines.mapIndexed { idx, line ->
-            val nodeId = visual.nodes.getOrNull(idx % visual.nodes.size.coerceAtLeast(1))?.id.orEmpty()
+            val nodeId = visual?.nodes?.getOrNull(idx % visual.nodes.size.coerceAtLeast(1))?.id.orEmpty()
             CodeStep(
                 lineIndex = idx,
                 title = "Baris ${idx + 1}",
-                explanation = "Menjalankan instruksi `${line.trim()}` sebagai bagian dari alur $title.",
+                explanation = "Menjalankan instruksi `${line.trim()}` pada alur $title.",
                 memoryWatch = mapOf("baris" to "${idx + 1}", "status" to "dieksekusi"),
                 activeVisualNodeId = nodeId,
-                visitedVisualNodeIds = visual.nodes.take(idx).map { it.id }
+                visitedVisualNodeIds = visual?.nodes?.take(idx)?.map { it.id }.orEmpty()
             )
         }
         return CodeWalkthroughData(
@@ -196,7 +235,7 @@ object QuestGenerator {
             codeLines = codeLikeLines,
             steps = steps,
             visualData = visual
-        )
+        ) to ""
     }
 
     private fun buildOfflineMiniGame(

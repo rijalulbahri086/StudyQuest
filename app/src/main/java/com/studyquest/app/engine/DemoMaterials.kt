@@ -215,19 +215,14 @@ object DemoMaterials {
 
     fun demoJaringanDungeon(): CourseDungeon {
         val httpVisual = VisualAnimationData(
-            type = VisualType.FLOW_PIPELINE,
-            title = "Alur Request-Response HTTP",
-            nodes = listOf(
-                VisualNode("c", "Client", "HP / Browser"),
-                VisualNode("s", "API Server", "Validasi & Logic"),
-                VisualNode("d", "Database", "Query SQL"),
-                VisualNode("r", "JSON 200 OK", "Tampil di Layar")
-            ),
+            type = VisualType.SCENE_2D,
+            title = "Animasi 2D: Alur Request-Response HTTP",
+            sceneKind = "CLIENT_SERVER",
             steps = listOf(
-                VisualStep("1. Client Mengirim Request", "Browser atau aplikasi Android mengirim HTTP GET/POST ke alamat API Server.", "c", emptyList(), "kirim"),
-                VisualStep("2. Server Memproses Logic", "API Server memeriksa autentikasi token dan memvalidasi parameter permintaan.", "s", listOf("c"), "proses"),
-                VisualStep("3. Query ke Database", "Server mengeksekusi query SQL ke Database untuk mengambil data yang diminta.", "d", listOf("c", "s"), "query"),
-                VisualStep("4. Response Kembali ke Client", "Server membungkus hasil menjadi JSON (HTTP 200 OK) dan mengirimkannya balik ke HP!", "r", listOf("c", "s", "d", "r"), "selesai")
+                VisualStep("1. Client Mengirim Request", "HP / Browser mengirim paket HTTP GET/POST meluncur menuju API Server.", "0"),
+                VisualStep("2. Server Validasi & Query", "API Server memvalidasi token lalu meneruskan query SQL ke Database.", "1"),
+                VisualStep("3. Database Mengembalikan Data", "Database menemukan data yang diminta dan mengirimkannya balik ke Server.", "2"),
+                VisualStep("4. JSON 200 OK Tampil di Layar", "Server membungkus hasil menjadi JSON dan mengirimkannya kembali ke HP!", "3")
             )
         )
 

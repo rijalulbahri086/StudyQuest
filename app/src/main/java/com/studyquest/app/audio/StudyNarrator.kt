@@ -5,6 +5,7 @@ import android.os.Handler
 import android.os.Looper
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -13,8 +14,9 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * Global Indonesian Voice Narrator powered by Android's built-in TextToSpeech.
- * Works offline and synchronizes Auto-Run steps via utterance completion callbacks.
+ * Optional Indonesian Voice Narrator powered by Android TextToSpeech.
+ * Off by default so it never interrupts reading; selects the highest-quality natural
+ * Indonesian voice available on the device when enabled.
  */
 class StudyNarrator(context: Context) {
 
@@ -25,12 +27,12 @@ class StudyNarrator(context: Context) {
     private var isReady = false
 
     @Volatile
-    var enabled: Boolean = true
+    var enabled: Boolean = false
 
     @Volatile
-    var speechRate: Float = 1.0f
+    var speechRate: Float = 0.95f
         set(value) {
-            field = value.coerceIn(0.6f, 1.5f)
+            field = value.coerceIn(0.65f, 1.35f)
             tts?.setSpeechRate(field)
         }
 
@@ -44,7 +46,10 @@ class StudyNarrator(context: Context) {
                 val res = tts?.setLanguage(idLocale)
                 if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
                     tts?.setLanguage(Locale.getDefault())
+                } else {
+                    selectBestIndonesianVoice()
                 }
+                tts?.setPitch(0.98f)
                 tts?.setSpeechRate(speechRate)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
@@ -54,26 +59,20 @@ class StudyNarrator(context: Context) {
                     override fun onDone(utteranceId: String?) {
                         _isSpeaking.value = false
                         val cb = utteranceId?.let { completionCallbacks.remove(it) }
-                        if (cb != null) {
-                            mainHandler.post { cb() }
-                        }
+                        if (cb != null) mainHandler.post { cb() }
                     }
 
                     @Deprecated("Deprecated in Java")
                     override fun onError(utteranceId: String?) {
                         _isSpeaking.value = false
                         val cb = utteranceId?.let { completionCallbacks.remove(it) }
-                        if (cb != null) {
-                            mainHandler.post { cb() }
-                        }
+                        if (cb != null) mainHandler.post { cb() }
                     }
 
                     override fun onError(utteranceId: String?, errorCode: Int) {
                         _isSpeaking.value = false
                         val cb = utteranceId?.let { completionCallbacks.remove(it) }
-                        if (cb != null) {
-                            mainHandler.post { cb() }
-                        }
+                        if (cb != null) mainHandler.post { cb() }
                     }
                 })
                 isReady = true
@@ -81,12 +80,33 @@ class StudyNarrator(context: Context) {
         }
     }
 
-    fun speak(rawText: String, onDone: (() -> Unit)? = null) {
+    private fun selectBestIndonesianVoice() {
+        runCatching {
+            val voices = tts?.voices ?: return
+            val idVoices = voices.filter { v ->
+                v.locale?.language.equals("id", ignoreCase = true) && !v.isNetworkConnectionRequired
+            }
+            val best = idVoices.maxByOrNull { v ->
+                var score = v.quality
+                if (v.quality >= Voice.QUALITY_HIGH) score += 200
+                if (v.name.contains("local", ignoreCase = true)) score += 50
+                score
+            }
+            if (best != null) {
+                tts?.voice = best
+            }
+        }
+    }
+
+    /**
+     * Speaks only if narrator is enabled (or when user explicitly taps a manual Speak button).
+     */
+    fun speak(rawText: String, forceManual: Boolean = false, onDone: (() -> Unit)? = null) {
         stop()
         val clean = sanitizeForSpeech(rawText)
-        if (!enabled || !isReady || clean.isBlank()) {
+        if ((!enabled && !forceManual) || !isReady || clean.isBlank()) {
             if (onDone != null) {
-                mainHandler.postDelayed({ onDone() }, 2000L)
+                mainHandler.postDelayed({ onDone() }, 2200L)
             }
             return
         }
@@ -114,17 +134,15 @@ class StudyNarrator(context: Context) {
 
     private fun sanitizeForSpeech(text: String): String {
         return text
-            .replace("```", " ")
-            .replace("`", "")
-            .replace("**", "")
-            .replace("*", "")
-            .replace("#", "")
+            .replace(Regex("```[\\s\\S]*?```"), " ")
+            .replace(Regex("[`*_#\\[\\]{}()<>|]"), " ")
             .replace("->", " menuju ")
             .replace("→", " menuju ")
             .replace("==", " sama dengan ")
             .replace("!=", " tidak sama dengan ")
+            .replace("/", " atau ")
             .replace(Regex("\\s+"), " ")
             .trim()
-            .take(900)
+            .take(650)
     }
 }

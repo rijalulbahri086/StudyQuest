@@ -97,7 +97,7 @@ fun LearningModuleScreen(
 ) {
     val hasCode = module.codeWalkthrough != null
     val tabTitles = buildList {
-        add("Konsep & Visual")
+        add("Penjelasan")
         if (hasCode) add("Bedah Kode Live")
         add("Mini-Game")
     }
@@ -119,34 +119,27 @@ fun LearningModuleScreen(
     var mentorAnswer by remember(module.id) { mutableStateOf<String?>(null) }
     var isAskingMentor by remember(module.id) { mutableStateOf(false) }
 
-    fun speakCurrentContext() {
+    fun speakCurrentContext(forceManual: Boolean = true) {
         val tabName = tabTitles.getOrElse(selectedTab) { "" }
         when (tabName) {
-            "Konsep & Visual" -> {
+            "Penjelasan" -> {
                 val step = visualSteps.getOrNull(visualStepIdx)
                 val text = if (step != null) {
                     "${step.title}. ${step.caption}"
                 } else {
                     "${module.title}. ${module.explanation}. Analogi: ${module.analogy}"
                 }
-                narrator.speak(text)
+                narrator.speak(text, forceManual = forceManual)
             }
             "Bedah Kode Live" -> {
                 val cs = codeSteps.getOrNull(codeStepIdx)
                 if (cs != null) {
-                    narrator.speak("${cs.title}. ${cs.explanation}")
+                    narrator.speak("${cs.title}. ${cs.explanation}", forceManual = forceManual)
                 }
             }
             "Mini-Game" -> {
-                narrator.speak("Waktunya Mini-Game ${module.miniGame.type.displayName}! ${module.miniGame.instruction}")
+                narrator.speak("Mini-Game ${module.miniGame.type.displayName}. ${module.miniGame.instruction}", forceManual = forceManual)
             }
-        }
-    }
-
-    // Auto-speak intro when entering module
-    LaunchedEffect(module.id) {
-        if (narratorEnabled) {
-            narrator.speak("${module.title}. ${module.explanation}")
         }
     }
 
@@ -241,7 +234,7 @@ fun LearningModuleScreen(
                 }
             }
 
-            val currentTabName = tabTitles.getOrElse(selectedTab) { "Konsep & Visual" }
+            val currentTabName = tabTitles.getOrElse(selectedTab) { "Penjelasan" }
 
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
@@ -249,7 +242,7 @@ fun LearningModuleScreen(
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 when (currentTabName) {
-                    "Konsep & Visual" -> {
+                    "Penjelasan" -> {
                         if (module.loreConnection.isNotBlank()) {
                             item {
                                 Surface(
@@ -275,15 +268,17 @@ fun LearningModuleScreen(
                             }
                         }
 
-                        // Animated Concept Stage
+                        // Animated 2D Concept Stage (ONLY shown when module actually has a visualAnimation)
                         val visual = module.visualAnimation
                         if (visual != null && visualSteps.isNotEmpty()) {
-                            val activeStep = visualSteps[visualStepIdx.coerceIn(0, visualSteps.lastIndex)]
+                            val clampedIdx = visualStepIdx.coerceIn(0, visualSteps.lastIndex)
+                            val activeStep = visualSteps[clampedIdx]
                             item {
                                 ConceptVisualizerCanvas(
                                     visual = visual,
                                     activeNodeId = activeStep.activeNodeId,
                                     visitedNodeIds = activeStep.visitedNodeIds,
+                                    stepIndex = clampedIdx,
                                     pointerLabel = activeStep.pointerLabel,
                                     outputSoFar = activeStep.outputSoFar
                                 )
@@ -308,7 +303,7 @@ fun LearningModuleScreen(
                                                 modifier = Modifier.weight(1f)
                                             )
                                             Text(
-                                                text = "${visualStepIdx + 1}/${visualSteps.size}",
+                                                text = "${clampedIdx + 1}/${visualSteps.size}",
                                                 fontSize = 12.sp,
                                                 color = RpgTextSecondary
                                             )
@@ -383,11 +378,31 @@ fun LearningModuleScreen(
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("Penjelasan Materi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = RpgTextPrimary)
-                                        IconButton(onClick = { narrator.speak("${module.explanation}. Analogi: ${module.analogy}") }) {
+                                        IconButton(onClick = { narrator.speak("${module.explanation}. Analogi: ${module.analogy}", forceManual = true) }) {
                                             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Bacakan", tint = RpgCyan)
                                         }
                                     }
                                     Text(module.explanation, style = MaterialTheme.typography.bodyMedium, color = RpgTextPrimary)
+
+                                    if (module.codeSnippet.isNotBlank()) {
+                                        Surface(
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = RpgBackground,
+                                            border = BorderStroke(1.dp, RpgSurfaceVariant)
+                                        ) {
+                                            Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
+                                                Text("Contoh Kode Singkat:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = RpgCyan)
+                                                Spacer(Modifier.height(6.dp))
+                                                Text(
+                                                    text = module.codeSnippet,
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = 12.sp,
+                                                    color = RpgGold,
+                                                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                                                )
+                                            }
+                                        }
+                                    }
 
                                     if (module.analogy.isNotBlank()) {
                                         Surface(
@@ -508,13 +523,14 @@ fun LearningModuleScreen(
                             val activeCodeStep = codeSteps[codeStepIdx.coerceIn(0, codeSteps.lastIndex)]
                             val linkedVisual = codeWalk.visualData ?: module.visualAnimation
 
-                            // PANEL 1: REAL-TIME SYNCHRONIZED VISUAL (TREE / ARRAY / FLOW)
+                            // PANEL 1: REAL-TIME SYNCHRONIZED VISUAL (TREE / 2D SCENE / ARRAY)
                             if (linkedVisual != null) {
                                 item {
                                     ConceptVisualizerCanvas(
                                         visual = linkedVisual,
                                         activeNodeId = activeCodeStep.activeVisualNodeId,
                                         visitedNodeIds = activeCodeStep.visitedVisualNodeIds,
+                                        stepIndex = codeStepIdx,
                                         pointerLabel = "baris ${activeCodeStep.lineIndex + 1}",
                                         outputSoFar = activeCodeStep.outputSoFar
                                     )

@@ -135,27 +135,12 @@ object GeminiAiService {
                 {
                   "title": "Judul Modul",
                   "loreConnection": "keterkaitan singkat modul ini",
-                  "explanation": "penjelasan materi yang jelas, terstruktur, 3-5 kalimat",
+                  "explanation": "penjelasan materi yang jelas, mengalir, mendalam, 4-6 kalimat",
                   "analogy": "analogi dunia nyata yang mudah dibayangkan",
                   "keyTakeaways": ["poin 1", "poin 2", "poin 3"],
-                  "visualAnimation": {
-                    "type": "TREE | ARRAY_STACK | FLOW_PIPELINE",
-                    "title": "Judul Visual Animasi",
-                    "nodes": [
-                      {"id": "n1", "label": "Label", "subLabel": "Info", "parentId": null, "side": ""}
-                    ],
-                    "steps": [
-                      {"title": "Judul Langkah", "caption": "Penjelasan gerakan untuk narator suara", "activeNodeId": "n1", "visitedNodeIds": ["n1"], "pointerLabel": "aktif", "outputSoFar": []}
-                    ]
-                  },
-                  "codeWalkthrough": {
-                    "language": "Kotlin",
-                    "title": "Bedah Kode Contoh",
-                    "codeLines": ["baris 1", "baris 2", "baris 3"],
-                    "steps": [
-                      {"lineIndex": 0, "title": "Langkah 1", "explanation": "Penjelasan rinci baris ini untuk pemula", "memoryWatch": {"var": "nilai"}, "activeVisualNodeId": "n1", "visitedVisualNodeIds": [], "outputSoFar": []}
-                    ]
-                  },
+                  "codeSnippet": "opsional: contoh kode pendek 1-3 baris (misal Hello World / sintaks dasar), kosongkan jika tidak perlu",
+                  "visualAnimation": null,
+                  "codeWalkthrough": null,
                   "miniGame": {
                     "type": "CONCEPT_MATCH | SEQUENCE_BUILDER | MYTH_VS_FACT | RUNE_FILL_IN",
                     "instruction": "Instruksi singkat",
@@ -174,10 +159,23 @@ object GeminiAiService {
               ]
             }
 
-            Aturan penting:
+            ATURAN WAJIB (SANGAT PENTING):
             1. Buat 2 sampai 3 modul di dalam "modules", dengan variasi miniGame type yang berbeda antar modul.
-            2. Untuk visualAnimation: jika materi tentang tree/hierarki pakai "TREE" (pakai parentId & side "L"/"R"), jika tentang array/stack/queue/sorting pakai "ARRAY_STACK", lainnya pakai "FLOW_PIPELINE" (3-5 nodes, 3-5 steps).
-            3. Jika materi berkaitan dengan coding/algoritma/struktur data/SQL, WAJIB isi "codeWalkthrough" secara rinci baris-per-baris dan sinkronkan activeVisualNodeId dengan nodes di visualAnimation. Jika murni non-coding, boleh null.
+            2. ATURAN VISUAL ANIMASI ("visualAnimation"):
+               - Jika modul HANYA berupa penjelasan teori, definisi, pengantar, atau sejarah tanpa proses visual nyata: WAJIB isi "visualAnimation": null! JANGAN PERNAH memotong-motong kalimat lalu memasukkannya ke kotak-kotak alur.
+               - HANYA isi "visualAnimation" jika materi benar-benar cocok dianimasikan secara 2D:
+                 * type: "SCENE_2D" dengan "sceneKind":
+                   - "CLIENT_SERVER" (untuk jaringan, HTTP, REST API, client-server, database)
+                   - "SORTING_BARS" (untuk algoritma pengurutan / pencarian)
+                   - "CPU_CYCLE" (untuk sistem operasi, CPU, proses, compiler, pipeline)
+                   - "STACK_QUEUE" (untuk stack, queue, antrean, buffer)
+                 * type: "TREE" HANYA jika materi benar-benar tentang Tree / Binary Tree / BST / Hierarki!
+                 * type: "ARRAY_STACK" HANYA untuk Array / Linked List / Pointer!
+               - Format jika diisi: {"type":"SCENE_2D","sceneKind":"CLIENT_SERVER","title":"Judul","nodes":[...],"steps":[{"title":"...","caption":"...","activeNodeId":"...","visitedNodeIds":[],"pointerLabel":"","outputSoFar":[]}]}
+            3. ATURAN BEDAH KODE LIVE ("codeWalkthrough"):
+               - JANGAN PERNAH mengisi "codeWalkthrough" untuk kode pendek/sepele seperti 1-3 baris Hello World, deklarasi variabel biasa, atau sintaks sederhana! Untuk contoh pendek, taruh di "codeSnippet" saja dan set "codeWalkthrough": null.
+               - HANYA isi "codeWalkthrough" jika ada algoritma/logika bertahap minimal 4 baris bermakna (ada loop, percabangan if, rekursi, operasi struktur data, atau query kompleks).
+               - Format jika diisi: {"language":"Kotlin","title":"...","codeLines":[...],"steps":[{"lineIndex":0,"title":"...","explanation":"...","memoryWatch":{"var":"val"},"activeVisualNodeId":"","visitedVisualNodeIds":[],"outputSoFar":[]}]}
             4. Buat 4 soal di miniBossQuestions dan 4 kartu di flashcards. Semua teks dalam Bahasa Indonesia.
         """.trimIndent()
 
@@ -277,7 +275,13 @@ object GeminiAiService {
         root.getAsJsonArray("modules")?.forEach { elem ->
             val obj = elem.asJsonObject
             val visual = obj.get("visualAnimation")?.takeIf { it.isJsonObject }?.asJsonObject?.let { parseVisual(it) }
-            val codeWalk = obj.get("codeWalkthrough")?.takeIf { it.isJsonObject }?.asJsonObject?.let { parseCodeWalkthrough(it, visual) }
+            val rawCodeWalk = obj.get("codeWalkthrough")?.takeIf { it.isJsonObject }?.asJsonObject?.let { parseCodeWalkthrough(it, visual) }
+            val explicitSnippet = obj.get("codeSnippet")?.takeIf { !it.isJsonNull }?.asString.orEmpty().trim()
+            val fallbackSnippet = if (rawCodeWalk == null) {
+                obj.get("codeWalkthrough")?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?.getAsJsonArray("codeLines")?.mapNotNull { it.asString }?.joinToString("\n").orEmpty()
+            } else ""
+
             val miniGame = obj.get("miniGame")?.takeIf { it.isJsonObject }?.asJsonObject?.let { parseMiniGame(it) } ?: MiniGameData()
 
             modules.add(
@@ -287,8 +291,9 @@ object GeminiAiService {
                     explanation = obj.get("explanation")?.asString ?: summary,
                     analogy = obj.get("analogy")?.asString.orEmpty(),
                     keyTakeaways = obj.getAsJsonArray("keyTakeaways")?.mapNotNull { it.asString }.orEmpty(),
+                    codeSnippet = explicitSnippet.ifBlank { fallbackSnippet },
                     visualAnimation = visual,
-                    codeWalkthrough = codeWalk,
+                    codeWalkthrough = rawCodeWalk,
                     miniGame = miniGame
                 )
             )
@@ -331,13 +336,18 @@ object GeminiAiService {
         )
     }
 
-    private fun parseVisual(obj: JsonObject): VisualAnimationData {
-        val typeStr = obj.get("type")?.asString?.uppercase().orEmpty()
+    private fun parseVisual(obj: JsonObject): VisualAnimationData? {
+        val typeStr = obj.get("type")?.takeIf { !it.isJsonNull }?.asString?.uppercase().orEmpty()
+        if (typeStr == "NONE" || typeStr.isBlank()) return null
+
         val type = when {
+            typeStr.contains("SCENE") || typeStr.contains("2D") -> VisualType.SCENE_2D
             typeStr.contains("TREE") -> VisualType.TREE
             typeStr.contains("ARRAY") || typeStr.contains("STACK") -> VisualType.ARRAY_STACK
             else -> VisualType.FLOW_PIPELINE
         }
+        val sceneKind = obj.get("sceneKind")?.takeIf { !it.isJsonNull }?.asString?.uppercase().orEmpty()
+
         val nodes = obj.getAsJsonArray("nodes")?.mapNotNull { el ->
             runCatching {
                 val n = el.asJsonObject
@@ -365,9 +375,12 @@ object GeminiAiService {
             }.getOrNull()
         }.orEmpty()
 
+        if (steps.isEmpty() && type != VisualType.SCENE_2D) return null
+
         return VisualAnimationData(
             type = type,
-            title = obj.get("title")?.asString ?: "Visualisasi Konsep",
+            title = obj.get("title")?.asString ?: "Visualisasi 2D",
+            sceneKind = sceneKind,
             nodes = nodes,
             steps = steps
         )
@@ -378,7 +391,12 @@ object GeminiAiService {
         linkedVisual: VisualAnimationData?
     ): CodeWalkthroughData? {
         val lines = obj.getAsJsonArray("codeLines")?.mapNotNull { it.asString }.orEmpty()
-        if (lines.isEmpty()) return null
+        // Hard gate: ignore trivial 1-3 line snippets (e.g. Hello World)
+        val meaningfulLines = lines.count { line ->
+            val t = line.trim()
+            t.isNotEmpty() && !t.startsWith("//") && t != "{" && t != "}"
+        }
+        if (meaningfulLines < 4) return null
 
         val steps = obj.getAsJsonArray("steps")?.mapNotNull { el ->
             runCatching {
@@ -398,6 +416,8 @@ object GeminiAiService {
                 )
             }.getOrNull()
         }.orEmpty()
+
+        if (steps.size < 3) return null
 
         return CodeWalkthroughData(
             language = obj.get("language")?.asString ?: "Kotlin",

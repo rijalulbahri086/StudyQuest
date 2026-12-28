@@ -97,10 +97,19 @@ class StudyQuestEngineTest {
                   },
                   "codeWalkthrough": {
                     "language": "Kotlin",
-                    "title": "Cetak Node",
-                    "codeLines": ["fun visit(n: Node) {", "  print(n.value)", "}"],
+                    "title": "Inorder Node",
+                    "codeLines": [
+                      "fun inorder(n: Node?) {",
+                      "  if (n == null) return",
+                      "  inorder(n.left)",
+                      "  print(n.value)",
+                      "  inorder(n.right)",
+                      "}"
+                    ],
                     "steps": [
-                      {"lineIndex": 1, "title": "Cetak", "explanation": "Mencetak nilai node", "memoryWatch": {"n": "10"}, "activeVisualNodeId": "10", "visitedVisualNodeIds": ["10"], "outputSoFar": ["10"]}
+                      {"lineIndex": 1, "title": "Base case", "explanation": "Cek null", "memoryWatch": {"n": "10"}, "activeVisualNodeId": "10", "visitedVisualNodeIds": [], "outputSoFar": []},
+                      {"lineIndex": 2, "title": "Kiri", "explanation": "Turun kiri", "memoryWatch": {"n": "5"}, "activeVisualNodeId": "5", "visitedVisualNodeIds": [], "outputSoFar": []},
+                      {"lineIndex": 3, "title": "Cetak", "explanation": "Mencetak nilai node", "memoryWatch": {"n": "10"}, "activeVisualNodeId": "10", "visitedVisualNodeIds": ["10"], "outputSoFar": ["10"]}
                     ]
                   },
                   "miniGame": {
@@ -125,7 +134,7 @@ class StudyQuestEngineTest {
         assertTrue(floor.generatedByAi)
         assertEquals(1, floor.modules.size)
         assertEquals(VisualType.TREE, floor.modules[0].visualAnimation?.type)
-        assertEquals(3, floor.modules[0].codeWalkthrough?.codeLines?.size)
+        assertEquals(6, floor.modules[0].codeWalkthrough?.codeLines?.size)
         assertEquals("10", floor.modules[0].codeWalkthrough?.steps?.first()?.activeVisualNodeId)
     }
 

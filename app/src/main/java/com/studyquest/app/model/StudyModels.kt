@@ -42,6 +42,7 @@ data class PendingDocumentImport(
 // ==================== VISUAL ANIMATION MODELS ====================
 
 enum class VisualType {
+    SCENE_2D,
     TREE,
     ARRAY_STACK,
     FLOW_PIPELINE
@@ -65,8 +66,9 @@ data class VisualStep(
 )
 
 data class VisualAnimationData(
-    val type: VisualType = VisualType.FLOW_PIPELINE,
+    val type: VisualType = VisualType.SCENE_2D,
     val title: String = "Visualisasi Konsep",
+    val sceneKind: String = "", // CLIENT_SERVER, SORTING_BARS, CPU_CYCLE, STACK_QUEUE
     val nodes: List<VisualNode> = emptyList(),
     val steps: List<VisualStep> = emptyList()
 )
@@ -151,6 +153,7 @@ data class LearningModule(
     val explanation: String,
     val analogy: String,
     val keyTakeaways: List<String> = emptyList(),
+    val codeSnippet: String = "", // Simple 1-3 line code example shown inline (NOT Bedah Kode Live)
     val visualAnimation: VisualAnimationData? = null,
     val codeWalkthrough: CodeWalkthroughData? = null,
     val miniGame: MiniGameData = MiniGameData(),
@@ -220,8 +223,8 @@ data class AiSettings(
     val apiKey: String = "",
     val modelId: String = "gemini-2.5-flash",
     val tutorStyle: TutorStyle = TutorStyle.CASUAL_ANALOGY,
-    val narratorEnabled: Boolean = true,
-    val narratorRate: Float = 1.0f,
+    val narratorEnabled: Boolean = false,
+    val narratorRate: Float = 0.95f,
     val githubUpdateRepo: String = "rijalulbahri086/StudyQuest"
 )
 
