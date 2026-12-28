@@ -52,9 +52,17 @@ object DemoMaterials {
             )
         )
 
+        val bstHeap = listOf(
+            com.studyquest.app.model.TutorHeapObject("n20", "Node", "20", mapOf("val" to "20", "left" to "ref:n10", "right" to "ref:n30")),
+            com.studyquest.app.model.TutorHeapObject("n10", "Node", "10", mapOf("val" to "10", "left" to "ref:n5", "right" to "ref:n15")),
+            com.studyquest.app.model.TutorHeapObject("n5", "Node", "5", mapOf("val" to "5", "left" to "null", "right" to "null")),
+            com.studyquest.app.model.TutorHeapObject("n15", "Node", "15", mapOf("val" to "15", "left" to "null", "right" to "null")),
+            com.studyquest.app.model.TutorHeapObject("n30", "Node", "30", mapOf("val" to "30", "left" to "ref:n25", "right" to "ref:n35"))
+        )
+
         val bstCodeWalkthrough = CodeWalkthroughData(
             language = "Kotlin",
-            title = "Bedah Kode Inorder Traversal (BST)",
+            title = "Python Tutor: Inorder Traversal (BST)",
             codeLines = listOf(
                 "fun inorder(node: Node?) {",
                 "    if (node == null) return",
@@ -65,16 +73,100 @@ object DemoMaterials {
             ),
             visualData = bstVisual,
             steps = listOf(
-                CodeStep(0, "Panggil inorder(20)", "Fungsi rekursif dimulai dari simpul akar (Root = 20). Kita belum mencetak 20 karena harus menuntaskan cabang kirinya terlebih dahulu.", mapOf("node" to "Node(20)", "stack" to "depth 1"), "20", emptyList(), emptyList()),
-                CodeStep(2, "Turun ke Kiri: 20 → 10", "Baris 3 memanggil inorder(node.left). Node 20 menunggu di Call Stack dan kursor pindah ke node 10.", mapOf("node" to "Node(10)", "stack" to "depth 2"), "10", emptyList(), emptyList()),
-                CodeStep(2, "Turun ke Paling Kiri: 10 → 5", "Node 10 masih punya anak kiri yaitu 5, jadi kita turun lagi sampai simpul terkecil.", mapOf("node" to "Node(5)", "stack" to "depth 3"), "5", emptyList(), emptyList()),
-                CodeStep(1, "Base Case: 5.left == null", "Baris 2 mengecek apakah node null. Karena anak kiri dari 5 kosong, rekursi berhenti dan kembali ke node 5.", mapOf("node" to "null -> 5", "aksi" to "return"), "5", emptyList(), emptyList()),
-                CodeStep(3, "Cetak Node 5!", "Baris 4 menjalankan print(node.value). Angka 5 muncul sebagai output pertama dan node 5 menyala hijau!", mapOf("node" to "Node(5)", "print" to "5"), "5", listOf("5"), listOf("5")),
-                CodeStep(3, "Kembali ke 10 & Cetak 10", "Setelah cabang kiri 10 selesai, baris 4 mencetak 10. Perhatikan output selalu terurut menaik.", mapOf("node" to "Node(10)", "print" to "10"), "10", listOf("5", "10"), listOf("5", "10")),
-                CodeStep(4, "Pindah ke Cabang Kanan: 10 → 15", "Baris 5 memanggil inorder(node.right) dari node 10 menuju anak kanannya yaitu 15.", mapOf("node" to "Node(15)", "stack" to "depth 3"), "15", listOf("5", "10"), listOf("5", "10")),
-                CodeStep(3, "Cetak Node 15", "Baris 4 mencetak 15. Seluruh sub-pohon kiri dari Root 20 sudah tuntas!", mapOf("node" to "Node(15)", "print" to "15"), "15", listOf("5", "10", "15"), listOf("5", "10", "15")),
-                CodeStep(3, "Cetak Root 20", "Eksekusi kembali ke Root 20 dan baris 4 akhirnya mencetak angka 20.", mapOf("node" to "Node(20)", "print" to "20"), "20", listOf("5", "10", "15", "20"), listOf("5", "10", "15", "20")),
-                CodeStep(4, "Proses Sub-Pohon Kanan (25, 30, 35)", "Baris 5 mengunjungi cabang kanan dari 20: mencetak 25, 30, lalu 35 secara berurutan!", mapOf("node" to "Node(30)", "hasil" to "Terurut!"), "30", listOf("5", "10", "15", "20", "25", "30", "35"), listOf("5", "10", "15", "20", "25", "30", "35"))
+                CodeStep(
+                    lineIndex = 0, prevLineIndex = -1,
+                    title = "Panggil inorder(20)",
+                    explanation = "Fungsi rekursif dimulai dari simpul akar (Root = 20). Frame inorder(20) masuk ke Call Stack menunjuk ke objek Node(20) di Heap.",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("Global frame", mapOf("root" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "20"
+                ),
+                CodeStep(
+                    lineIndex = 2, prevLineIndex = 1,
+                    title = "Turun ke Kiri: 20 → 10",
+                    explanation = "Baris 3 memanggil inorder(node.left). Frame inorder(10) ditumpuk di atas inorder(20) pada Call Stack!",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("Global frame", mapOf("root" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "10"
+                ),
+                CodeStep(
+                    lineIndex = 2, prevLineIndex = 2,
+                    title = "Turun ke Paling Kiri: 10 → 5",
+                    explanation = "Node 10 punya anak kiri (5), sehingga frame inorder(5) masuk ke puncak Call Stack menunjuk Node(5).",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(5)", mapOf("node" to "ref:n5"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "5"
+                ),
+                CodeStep(
+                    lineIndex = 1, prevLineIndex = 2,
+                    title = "Base Case: 5.left == null",
+                    explanation = "Anak kiri dari 5 adalah null. Baris 2 menghentikan rekursi cabang kiri dan mengembalikan kontrol ke frame inorder(5).",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(5)", mapOf("node" to "ref:n5"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(null)", mapOf("node" to "null"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "5"
+                ),
+                CodeStep(
+                    lineIndex = 3, prevLineIndex = 1,
+                    title = "Cetak Node 5!",
+                    explanation = "Baris 4 menjalankan print(node.value). Angka 5 muncul di Print Output dan Node 5 berubah hijau!",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(5)", mapOf("node" to "ref:n5"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "5", visitedVisualNodeIds = listOf("5"), outputSoFar = listOf("5")
+                ),
+                CodeStep(
+                    lineIndex = 3, prevLineIndex = 2,
+                    title = "Frame inorder(5) Pop → Cetak 10",
+                    explanation = "Frame inorder(5) selesai & keluar dari Call Stack! Eksekusi kembali ke inorder(10) lalu mencetak 10.",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "10", visitedVisualNodeIds = listOf("5", "10"), outputSoFar = listOf("5", "10")
+                ),
+                CodeStep(
+                    lineIndex = 4, prevLineIndex = 3,
+                    title = "Cabang Kanan 10 → Cetak 15",
+                    explanation = "Baris 5 memanggil inorder(15), mencetak 15, dan menuntaskan seluruh sub-pohon kiri dari Root 20!",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(10)", mapOf("node" to "ref:n10"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(15)", mapOf("node" to "ref:n15"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "15", visitedVisualNodeIds = listOf("5", "10", "15"), outputSoFar = listOf("5", "10", "15")
+                ),
+                CodeStep(
+                    lineIndex = 3, prevLineIndex = 2,
+                    title = "Kembali ke Root 20 → Cetak 20",
+                    explanation = "Semua cabang kiri selesai! Frame kembali ke inorder(20) dan mencetak angka 20.",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("Global frame", mapOf("root" to "ref:n20"), false),
+                        com.studyquest.app.model.TutorFrame("inorder(20)", mapOf("node" to "ref:n20"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "20", visitedVisualNodeIds = listOf("5", "10", "15", "20"), outputSoFar = listOf("5", "10", "15", "20")
+                ),
+                CodeStep(
+                    lineIndex = 4, prevLineIndex = 3,
+                    title = "Cabang Kanan (25, 30, 35) → Selesai!",
+                    explanation = "Baris 5 memproses cabang kanan (25, 30, 35). Output terurut sempurna dari kecil ke besar!",
+                    frames = listOf(
+                        com.studyquest.app.model.TutorFrame("Global frame", mapOf("root" to "ref:n20", "status" to "selesai"), true)
+                    ),
+                    heapObjects = bstHeap, activeVisualNodeId = "30", visitedVisualNodeIds = listOf("5", "10", "15", "20", "25", "30", "35"), outputSoFar = listOf("5", "10", "15", "20", "25", "30", "35")
+                )
             )
         )
 

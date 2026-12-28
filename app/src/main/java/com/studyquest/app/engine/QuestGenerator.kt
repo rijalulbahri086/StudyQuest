@@ -184,8 +184,8 @@ object QuestGenerator {
     }
 
     /**
-     * Only activates Bedah Kode Live for meaningful multi-step logic (>= 4 lines with control flow/logic).
-     * Short 1-3 line snippets (e.g. Hello World) are returned as a simple inline codeSnippet instead.
+     * Sends ALL detected code (even 1-line Hello World, variable assignments, loops, functions, or SQL)
+     * into the Python Tutor-style visualizer with Global frame & live print output!
      */
     private fun detectCodeWalkthrough(
         title: String,
@@ -197,41 +197,52 @@ object QuestGenerator {
             .filter { line ->
                 val t = line.trim()
                 t.contains("fun ") || t.contains("def ") || t.contains("void ") ||
-                    t.contains("int ") || t.contains("for ") || t.contains("while ") ||
-                    t.contains("if ") || t.contains("SELECT ") || t.contains("return ") ||
+                    t.contains("int ") || t.contains("val ") || t.contains("var ") ||
+                    t.contains("for ") || t.contains("while ") || t.contains("if ") ||
+                    t.contains("SELECT ") || t.contains("return ") ||
                     t.contains("println(") || t.contains("print(") ||
+                    t.contains("System.out.") || t.contains("console.log(") ||
                     (t.contains("(") && t.contains(")") && (t.contains("{") || t.endsWith(";")))
             }
-            .take(10)
+            .take(12)
 
         if (codeLikeLines.isEmpty()) return null to ""
 
-        val hasRealLogic = codeLikeLines.any { line ->
-            val t = line.trim()
-            t.contains("if ") || t.contains("if(") || t.contains("for ") || t.contains("for(") ||
-                t.contains("while ") || t.contains("while(") || t.contains("return ") ||
-                t.contains("SELECT ") || t.contains("when ")
-        }
-
-        // Short snippet (1-3 lines) or no real logic (like Hello World) -> inline snippet only!
-        if (codeLikeLines.size < 4 || !hasRealLogic) {
-            return null to codeLikeLines.joinToString("\n")
-        }
+        val runningVars = linkedMapOf<String, String>()
+        val runningOutput = mutableListOf<String>()
+        val assignRegex = Regex("^(?:val|var|int|let|const)?\\s*([a-zA-Z_]\\w*)\\s*=\\s*(.+?);?$")
+        val printRegex = Regex("(?:println|print|console\\.log)\\(([\"']?)(.*?)\\1\\)")
 
         val steps = codeLikeLines.mapIndexed { idx, line ->
+            val t = line.trim()
+            assignRegex.matchEntire(t)?.let { m ->
+                runningVars[m.groupValues[1]] = m.groupValues[2].trim().take(24)
+            }
+            printRegex.find(t)?.let { m ->
+                runningOutput.add(m.groupValues[2].ifBlank { "(output baris ${idx + 1})" })
+            }
             val nodeId = visual?.nodes?.getOrNull(idx % visual.nodes.size.coerceAtLeast(1))?.id.orEmpty()
             CodeStep(
                 lineIndex = idx,
+                prevLineIndex = if (idx > 0) idx - 1 else -1,
                 title = "Baris ${idx + 1}",
-                explanation = "Menjalankan instruksi `${line.trim()}` pada alur $title.",
-                memoryWatch = mapOf("baris" to "${idx + 1}", "status" to "dieksekusi"),
+                explanation = "Mengeksekusi instruksi `${t}` pada alur $title.",
+                memoryWatch = runningVars.toMap(),
+                frames = listOf(
+                    com.studyquest.app.model.TutorFrame(
+                        name = "Global frame",
+                        variables = runningVars.toMap().ifEmpty { mapOf("baris" to "${idx + 1}") },
+                        isActive = true
+                    )
+                ),
                 activeVisualNodeId = nodeId,
-                visitedVisualNodeIds = visual?.nodes?.take(idx)?.map { it.id }.orEmpty()
+                visitedVisualNodeIds = visual?.nodes?.take(idx)?.map { it.id }.orEmpty(),
+                outputSoFar = runningOutput.toList()
             )
         }
         return CodeWalkthroughData(
             language = "Code",
-            title = "Bedah Kode: $title",
+            title = "Python Tutor: $title",
             codeLines = codeLikeLines,
             steps = steps,
             visualData = visual

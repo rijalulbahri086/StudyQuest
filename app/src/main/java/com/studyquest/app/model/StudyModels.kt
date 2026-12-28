@@ -73,13 +73,29 @@ data class VisualAnimationData(
     val steps: List<VisualStep> = emptyList()
 )
 
-// ==================== LINE-BY-LINE CODE WALKTHROUGH ====================
+// ==================== PYTHON TUTOR LINE-BY-LINE CODE WALKTHROUGH ====================
+
+data class TutorFrame(
+    val name: String, // e.g. "Global frame", "inorder(20)"
+    val variables: Map<String, String> = emptyMap(), // value "ref:id" draws a 2D pointer arrow to heap object
+    val isActive: Boolean = false
+)
+
+data class TutorHeapObject(
+    val id: String, // e.g. "n20", "arr1"
+    val type: String = "object", // "list", "node", "object", "dict"
+    val label: String, // e.g. "Node(20)", "list"
+    val fields: Map<String, String> = emptyMap() // e.g. "val" to "20", "left" to "ref:n10"
+)
 
 data class CodeStep(
     val lineIndex: Int,
+    val prevLineIndex: Int = -1, // Green arrow: line that just executed
     val title: String,
     val explanation: String,
     val memoryWatch: Map<String, String> = emptyMap(),
+    val frames: List<TutorFrame> = emptyList(),
+    val heapObjects: List<TutorHeapObject> = emptyList(),
     val activeVisualNodeId: String = "",
     val visitedVisualNodeIds: List<String> = emptyList(),
     val outputSoFar: List<String> = emptyList()

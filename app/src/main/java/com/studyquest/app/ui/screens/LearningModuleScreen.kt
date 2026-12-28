@@ -73,6 +73,7 @@ import com.studyquest.app.ui.theme.RpgSurfaceVariant
 import com.studyquest.app.ui.theme.RpgTextPrimary
 import com.studyquest.app.ui.theme.RpgTextSecondary
 import com.studyquest.app.ui.visualizers.ConceptVisualizerCanvas
+import com.studyquest.app.ui.visualizers.PythonTutorStage
 
 /**
  * Interactive Learning Module Screen with:
@@ -523,7 +524,7 @@ fun LearningModuleScreen(
                             val activeCodeStep = codeSteps[codeStepIdx.coerceIn(0, codeSteps.lastIndex)]
                             val linkedVisual = codeWalk.visualData ?: module.visualAnimation
 
-                            // PANEL 1: REAL-TIME SYNCHRONIZED VISUAL (TREE / 2D SCENE / ARRAY)
+                            // Optional live Tree / 2D visual synced with current code step
                             if (linkedVisual != null) {
                                 item {
                                     ConceptVisualizerCanvas(
@@ -537,163 +538,31 @@ fun LearningModuleScreen(
                                 }
                             }
 
-                            // PANEL 2: LINE-BY-LINE CODE VIEWER
+                            // PYTHON TUTOR STAGE (Dual Arrows + Step Slider + Frames <-> Objects + 2D Pointers + Print Output)
                             item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    border = BorderStroke(1.dp, RpgPurple.copy(alpha = 0.5f)),
-                                    colors = CardDefaults.cardColors(containerColor = RpgSurface)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween
-                                        ) {
-                                            Text("${codeWalk.title} (${codeWalk.language})", fontWeight = FontWeight.Bold, color = RpgGold, fontSize = 13.sp)
-                                            Text("Langkah ${codeStepIdx + 1}/${codeSteps.size}", fontSize = 11.sp, color = RpgTextSecondary)
+                                PythonTutorStage(
+                                    codeWalk = codeWalk,
+                                    stepIndex = codeStepIdx,
+                                    isAutoRunning = codeAutoRunning,
+                                    onStepChange = { newIdx ->
+                                        codeAutoRunning = false
+                                        codeStepIdx = newIdx
+                                        val s = codeSteps[newIdx]
+                                        narrator.speak("${s.title}. ${s.explanation}")
+                                    },
+                                    onToggleAutoRun = {
+                                        if (codeAutoRunning) {
+                                            codeAutoRunning = false
+                                            narrator.stop()
+                                        } else {
+                                            codeAutoRunning = true
+                                            runCodeAutoStep(codeStepIdx)
                                         }
-                                        Spacer(Modifier.height(6.dp))
-                                        codeWalk.codeLines.forEachIndexed { lineIdx, lineText ->
-                                            val isActiveLine = lineIdx == activeCodeStep.lineIndex
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .background(
-                                                        if (isActiveLine) RpgPurple.copy(alpha = 0.35f) else Color.Transparent,
-                                                        RoundedCornerShape(8.dp)
-                                                    )
-                                                    .clickable {
-                                                        codeAutoRunning = false
-                                                        val targetIdx = codeSteps.indexOfFirst { it.lineIndex == lineIdx }
-                                                        if (targetIdx >= 0) {
-                                                            codeStepIdx = targetIdx
-                                                            val s = codeSteps[targetIdx]
-                                                            narrator.speak("${s.title}. ${s.explanation}")
-                                                        }
-                                                    }
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Text(
-                                                    text = "${lineIdx + 1}",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.sp,
-                                                    color = RpgTextSecondary,
-                                                    modifier = Modifier.width(20.dp)
-                                                )
-                                                Text(
-                                                    text = if (isActiveLine) "▶ " else "  ",
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 11.sp,
-                                                    color = RpgGold,
-                                                    fontWeight = FontWeight.Bold
-                                                )
-                                                Text(
-                                                    text = lineText,
-                                                    fontFamily = FontFamily.Monospace,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = if (isActiveLine) FontWeight.Bold else FontWeight.Normal,
-                                                    color = if (isActiveLine) Color.White else RpgTextPrimary,
-                                                    modifier = Modifier.horizontalScroll(rememberScrollState())
-                                                )
-                                            }
-                                        }
+                                    },
+                                    onSpeakStep = { s ->
+                                        narrator.speak("${s.title}. ${s.explanation}", forceManual = true)
                                     }
-                                }
-                            }
-
-                            // PANEL 3: ACTIVE LINE EXPLANATION + LIVE MEMORY WATCH + CONTROLS
-                            item {
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
-                                    colors = CardDefaults.cardColors(containerColor = RpgSurface)
-                                ) {
-                                    Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Text(activeCodeStep.title, fontWeight = FontWeight.Bold, color = RpgGold, fontSize = 14.sp)
-                                            IconButton(
-                                                onClick = { narrator.speak("${activeCodeStep.title}. ${activeCodeStep.explanation}") },
-                                                modifier = Modifier.size(30.dp)
-                                            ) {
-                                                Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = "Bacakan", tint = RpgCyan, modifier = Modifier.size(18.dp))
-                                            }
-                                        }
-                                        Text(activeCodeStep.explanation, style = MaterialTheme.typography.bodySmall, color = RpgTextPrimary)
-
-                                        if (activeCodeStep.memoryWatch.isNotEmpty()) {
-                                            Text("LIVE MEMORY WATCH:", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = RpgCyan)
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .horizontalScroll(rememberScrollState()),
-                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                activeCodeStep.memoryWatch.forEach { (k, v) ->
-                                                    Surface(
-                                                        shape = RoundedCornerShape(8.dp),
-                                                        color = RpgBackground,
-                                                        border = BorderStroke(1.dp, RpgSurfaceVariant)
-                                                    ) {
-                                                        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)) {
-                                                            Text(k, fontSize = 10.sp, color = RpgTextSecondary)
-                                                            Text(v, fontFamily = FontFamily.Monospace, fontSize = 12.sp, fontWeight = FontWeight.Bold, color = RpgGold)
-                                                        }
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                            OutlinedButton(
-                                                onClick = {
-                                                    codeAutoRunning = false
-                                                    codeStepIdx = (codeStepIdx - 1 + codeSteps.size) % codeSteps.size
-                                                    val s = codeSteps[codeStepIdx]
-                                                    narrator.speak("${s.title}. ${s.explanation}")
-                                                },
-                                                modifier = Modifier.weight(1f)
-                                            ) { Text("◀ Prev", fontSize = 12.sp) }
-
-                                            Button(
-                                                onClick = {
-                                                    if (codeAutoRunning) {
-                                                        codeAutoRunning = false
-                                                        narrator.stop()
-                                                    } else {
-                                                        codeAutoRunning = true
-                                                        runCodeAutoStep(codeStepIdx)
-                                                    }
-                                                },
-                                                modifier = Modifier.weight(1.3f),
-                                                colors = ButtonDefaults.buttonColors(containerColor = RpgPurple)
-                                            ) {
-                                                Icon(
-                                                    if (codeAutoRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                                    contentDescription = null,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(Modifier.width(4.dp))
-                                                Text(if (codeAutoRunning) "Pause" else "Auto-Run", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                            }
-
-                                            OutlinedButton(
-                                                onClick = {
-                                                    codeAutoRunning = false
-                                                    codeStepIdx = (codeStepIdx + 1) % codeSteps.size
-                                                    val s = codeSteps[codeStepIdx]
-                                                    narrator.speak("${s.title}. ${s.explanation}")
-                                                },
-                                                modifier = Modifier.weight(1f)
-                                            ) { Text("Next ▶", fontSize = 12.sp) }
-                                        }
-                                    }
-                                }
+                                )
                             }
 
                             item {

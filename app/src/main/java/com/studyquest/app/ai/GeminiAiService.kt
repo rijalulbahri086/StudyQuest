@@ -17,6 +17,8 @@ import com.studyquest.app.model.MiniGameType
 import com.studyquest.app.model.MythStatement
 import com.studyquest.app.model.QuizQuestion
 import com.studyquest.app.model.RuneBlank
+import com.studyquest.app.model.TutorFrame
+import com.studyquest.app.model.TutorHeapObject
 import com.studyquest.app.model.VisualAnimationData
 import com.studyquest.app.model.VisualNode
 import com.studyquest.app.model.VisualStep
@@ -172,10 +174,15 @@ object GeminiAiService {
                  * type: "TREE" HANYA jika materi benar-benar tentang Tree / Binary Tree / BST / Hierarki!
                  * type: "ARRAY_STACK" HANYA untuk Array / Linked List / Pointer!
                - Format jika diisi: {"type":"SCENE_2D","sceneKind":"CLIENT_SERVER","title":"Judul","nodes":[...],"steps":[{"title":"...","caption":"...","activeNodeId":"...","visitedNodeIds":[],"pointerLabel":"","outputSoFar":[]}]}
-            3. ATURAN BEDAH KODE LIVE ("codeWalkthrough"):
-               - JANGAN PERNAH mengisi "codeWalkthrough" untuk kode pendek/sepele seperti 1-3 baris Hello World, deklarasi variabel biasa, atau sintaks sederhana! Untuk contoh pendek, taruh di "codeSnippet" saja dan set "codeWalkthrough": null.
-               - HANYA isi "codeWalkthrough" jika ada algoritma/logika bertahap minimal 4 baris bermakna (ada loop, percabangan if, rekursi, operasi struktur data, atau query kompleks).
-               - Format jika diisi: {"language":"Kotlin","title":"...","codeLines":[...],"steps":[{"lineIndex":0,"title":"...","explanation":"...","memoryWatch":{"var":"val"},"activeVisualNodeId":"","visitedVisualNodeIds":[],"outputSoFar":[]}]}
+            3. ATURAN VISUALISASI KODE GAYA PYTHON TUTOR ("codeWalkthrough"):
+               - SEMUA materi yang memiliki codingan (mulai dari 1 baris Hello World, variabel, perulangan, fungsi, array, linked list, tree, sampai SQL) WAJIB dimasukkan ke "codeWalkthrough" bergaya Python Tutor!
+               - Setiap step WAJIB memiliki:
+                 * "lineIndex" (baris yang sedang/akan dieksekusi, panah merah)
+                 * "prevLineIndex" (baris yang baru saja dieksekusi, panah hijau; -1 untuk step pertama)
+                 * "frames": daftar Call Stack Frame, misal [{"name":"Global frame","variables":{"arr":"ref:a1","x":"10"},"isActive":true}]
+                 * "heapObjects": daftar objek di Heap (array/list/node/object), misal [{"id":"a1","type":"list","label":"list","fields":{"0":"10","1":"20"}}]. Gunakan "ref:<id>" di variables/fields untuk menggambar panah pointer 2D!
+                 * "outputSoFar": daftar baris output print() sejauh ini (misal ["Hello World"]).
+               - Format: {"language":"Kotlin","title":"Visualisasi Kode (Python Tutor)","codeLines":[...],"steps":[{"lineIndex":0,"prevLineIndex":-1,"title":"...","explanation":"...","frames":[...],"heapObjects":[...],"activeVisualNodeId":"","visitedVisualNodeIds":[],"outputSoFar":[]}]}
             4. Buat 4 soal di miniBossQuestions dan 4 kartu di flashcards. Semua teks dalam Bahasa Indonesia.
         """.trimIndent()
 
@@ -391,25 +398,59 @@ object GeminiAiService {
         linkedVisual: VisualAnimationData?
     ): CodeWalkthroughData? {
         val lines = obj.getAsJsonArray("codeLines")?.mapNotNull { it.asString }.orEmpty()
-        // Hard gate: ignore trivial 1-3 line snippets (e.g. Hello World)
-        val meaningfulLines = lines.count { line ->
-            val t = line.trim()
-            t.isNotEmpty() && !t.startsWith("//") && t != "{" && t != "}"
-        }
-        if (meaningfulLines < 4) return null
+        if (lines.isEmpty()) return null
 
-        val steps = obj.getAsJsonArray("steps")?.mapNotNull { el ->
+        val steps = obj.getAsJsonArray("steps")?.mapIndexedNotNull { idx, el ->
             runCatching {
                 val s = el.asJsonObject
                 val mem = mutableMapOf<String, String>()
                 s.get("memoryWatch")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet()?.forEach { (k, v) ->
                     mem[k] = if (v.isJsonPrimitive) v.asString else v.toString()
                 }
+
+                val frames = s.getAsJsonArray("frames")?.mapNotNull { fe ->
+                    runCatching {
+                        val f = fe.asJsonObject
+                        val vars = mutableMapOf<String, String>()
+                        f.get("variables")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet()?.forEach { (k, v) ->
+                            vars[k] = if (v.isJsonPrimitive) v.asString else v.toString()
+                        }
+                        TutorFrame(
+                            name = f.get("name")?.asString ?: "Global frame",
+                            variables = vars,
+                            isActive = f.get("isActive")?.takeIf { !it.isJsonNull }?.asBoolean ?: true
+                        )
+                    }.getOrNull()
+                }.orEmpty()
+
+                val heapObjs = s.getAsJsonArray("heapObjects")?.mapNotNull { he ->
+                    runCatching {
+                        val h = he.asJsonObject
+                        val fields = mutableMapOf<String, String>()
+                        h.get("fields")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet()?.forEach { (k, v) ->
+                            fields[k] = if (v.isJsonPrimitive) v.asString else v.toString()
+                        }
+                        TutorHeapObject(
+                            id = h.get("id").asString,
+                            type = h.get("type")?.takeIf { !it.isJsonNull }?.asString ?: "object",
+                            label = h.get("label")?.takeIf { !it.isJsonNull }?.asString ?: h.get("id").asString,
+                            fields = fields
+                        )
+                    }.getOrNull()
+                }.orEmpty()
+
+                val lineIdx = s.get("lineIndex").asInt.coerceIn(0, lines.lastIndex)
+                val prevLineIdx = s.get("prevLineIndex")?.takeIf { !it.isJsonNull }?.asInt
+                    ?: if (idx > 0) (lineIdx - 1).coerceAtLeast(0) else -1
+
                 CodeStep(
-                    lineIndex = s.get("lineIndex").asInt.coerceIn(0, lines.lastIndex),
-                    title = s.get("title")?.asString ?: "Eksekusi Baris",
+                    lineIndex = lineIdx,
+                    prevLineIndex = prevLineIdx,
+                    title = s.get("title")?.asString ?: "Eksekusi Baris ${lineIdx + 1}",
                     explanation = s.get("explanation")?.asString.orEmpty(),
                     memoryWatch = mem,
+                    frames = frames,
+                    heapObjects = heapObjs,
                     activeVisualNodeId = s.get("activeVisualNodeId")?.takeIf { !it.isJsonNull }?.asString.orEmpty(),
                     visitedVisualNodeIds = s.getAsJsonArray("visitedVisualNodeIds")?.mapNotNull { it.asString }.orEmpty(),
                     outputSoFar = s.getAsJsonArray("outputSoFar")?.mapNotNull { it.asString }.orEmpty()
@@ -417,11 +458,11 @@ object GeminiAiService {
             }.getOrNull()
         }.orEmpty()
 
-        if (steps.size < 3) return null
+        if (steps.isEmpty()) return null
 
         return CodeWalkthroughData(
             language = obj.get("language")?.asString ?: "Kotlin",
-            title = obj.get("title")?.asString ?: "Bedah Kode Baris-per-Baris",
+            title = obj.get("title")?.asString ?: "Visualisasi Kode (Python Tutor)",
             codeLines = lines,
             steps = steps,
             visualData = linkedVisual
